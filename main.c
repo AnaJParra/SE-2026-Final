@@ -119,7 +119,42 @@ void app_main(void){
     };
     timer_init(TIMER_GROUP, TIMER_IDX, &timer_config);
     timer_set_alarm_value(TIMER_GROUP, TIMER_IDX, TIMER_ALARM_US);
+    timer_set_counter_value(TIMER_GROUP, TIMER_IDX, 0);
+    timer_enable_intr(TIMER_GROUP, TIMER_IDX);
+    timer_isr_register(TIMER_GROUP, TIMER_IDX, timer_callback, NULL, ESP_INTR_FLAG_IRAM, NULL);
+    timer_start(TIMER_GROUP, TIMER_IDX);
 
+    ledc_timer_config_t ledc_timer = {
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .timer_num = LEDC_TIMER_0,
+        .freq_hz = LEDC_FREQ_HZ,
+        .duty_resolution = LEDC_RESOLUTION,
+        .clk_cfg = LEDC_AUTO_CLK,
 
+    };
+    ledc_timer_config(&ledc_timer);
 
+    ledc_channel_config_t ledc_channel = {
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .channel = LEDC_CHANNEL_0,
+        .timer_sel = LEDC_TIMER_0,
+        .intr_type = LEDC_INTR_DISABLE,
+        .gpio_num = 4,
+        .duty = 0,
+        .hpoint = 0,
+    };
+    ledc_channel_config(&ledc_channel);
+
+    int adc_raw = 0;
+
+    while (1) {
+        if (sample_ready) {
+            adc_oneshot_read(adc_handle, POT_ADC_CHANNEL, &adc_raw);
+            sample_ready = false;
+
+            uint32_t duty = (adc_raw * ((1 << LEDC_RESOLUTION) - 1)) / 4095;
+            ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
+            ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+        }
+    }
 }
